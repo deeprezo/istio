@@ -1,0 +1,40 @@
+---
+# External (outside-cluster) access to demo-server/helloworld via ingressgateway.
+# Test from host:  kubectl -n istio-system port-forward svc/istio-ingressgateway 18080:80
+#                  curl http://127.0.0.1:18080/hello
+# Kiali graph: select istio-system + demo-server -> ingressgateway -> helloworld edge.
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: helloworld-external-gateway
+  namespace: demo-server
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: helloworld-external
+  namespace: demo-server
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - helloworld-external-gateway
+  http:
+    - match:
+        - uri:
+            exact: /hello
+      route:
+        - destination:
+            host: helloworld
+            port:
+              number: 5000
