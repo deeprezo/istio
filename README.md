@@ -1,4 +1,4 @@
-#kiali-cross-ns-test
+# kiali-cross-ns-test
 
 kubectl apply -f kiali-cross-ns-test.yaml
 kubectl -n demo-client rollout status deploy/client --timeout=300s
@@ -12,7 +12,7 @@ What it creates (manifests/kiali-cross-ns-test.yaml):
 
 Verify traffic before opening Kiali:
 kubectl -n demo-client logs deploy/client | head
-# expect repeated: Hello version: v1, instance: helloworld-...
+#expect repeated: Hello version: v1, instance: helloworld-...
 
 Then in Kiali (http://localhost:20001/kiali):
 1. Left nav → Graph
@@ -26,7 +26,7 @@ Cleanup anytime: kubectl delete -f kiali-cross-ns-test.yaml
 
 Note: your existing kali-tools → default/helloworld pair is already cross-namespace too (and kali recovered to 2/2 after your inotify raise) — this dedicated pair is just cleaner since it traffic-generates on its own.
 
-#kiali-external-test.yaml
+# kiali-external-test.yaml
 
 kubectl apply -f /home/deeprezo/kind-istio/manifests/kiali-external-test.yaml
 kubectl -n demo-server get gw,vs
@@ -36,13 +36,13 @@ It adds, in demo-server: a Gateway (ingressgateway, port 80, hosts: ["*"]) + Vir
 
 Test from outside the cluster (kind doesn't map 80 to your host, so forward the real ingressgateway to a free host port — :18080 is free):
 
-# Terminal A — outside entry point
+#Terminal A — outside entry point
 kubectl -n istio-system port-forward svc/istio-ingressgateway 18080:80
 
-# Terminal B — act as an external client
+#Terminal B — act as an external client
 curl -si http://127.0.0.1:18080/hello | head -20
 for i in $(seq 1 20); do curl -s http://127.0.0.1:18080/hello; echo; done
-# expect: Hello version: v1 ... (all 20 — demo-server has only v1)
+#expect: Hello version: v1 ... (all 20 — demo-server has only v1)
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:18080/wrong   # expect 404
 
 For a persistent graph edge (like the in-cluster client), run instead in Terminal B:
