@@ -1,0 +1,125 @@
+---
+# Cross-namespace traffic test for Kiali graph:
+#   demo-client/client  --curl /hello every 3s-->  demo-server/helloworld:5000
+# Open Kiali -> Graph -> select BOTH namespaces (demo-client + demo-server).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-client
+  labels:
+    istio-injection: enabled
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-server
+  labels:
+    istio-injection: enabled
+---
+# --- Server (demo-server): helloworld v1 ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: helloworld
+  namespace: demo-server
+  labels:
+    app: helloworld
+    version: v1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: helloworld
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: helloworld
+        version: v1
+        app.kubernetes.io/name: helloworld
+        app.kubernetes.io/version: v1
+      annotations:
+        sidecar.istio.io/inject: "true"
+    spec:
+      containers:
+        - name: helloworld
+          image: docker.io/istio/examples-helloworld-v1:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: helloworld
+  namespace: demo-server
+  labels:
+    app: helloworld
+spec:
+  selector:
+    app: helloworld
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000
+---
+# --- Client (demo-client): curls the server in the other namespace forever ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: client
+  namespace: demo-client
+  labels:
+    app: client
+    version: v1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: client
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: client
+        version: v1
+        app.kubernetes.io/name: client
+        app.kubernetes.io/version: v1
+      annotations:
+        sidecar.istio.io/inject: "true"
+    spec:
+      containers:
+        - name: client
+          image: curlimages/curl:8.11.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              while true; do
+                curl -s -m 5 http://helloworld.demo-server.svc.cluster.local:5000/hello || true
+                echo
+                sleep 3
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: client
+  namespace: demo-client
+  labels:
+    app: client
+spec:
+  selector:
+    app: client
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
