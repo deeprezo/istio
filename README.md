@@ -1,4 +1,4 @@
-###################kiali-cross-ns-test
+#kiali-cross-ns-test
 
 kubectl apply -f kiali-cross-ns-test.yaml
 kubectl -n demo-client rollout status deploy/client --timeout=300s
@@ -25,4 +25,29 @@ You should see a green edge client (demo-client) → helloworld (demo-server) at
 Cleanup anytime: kubectl delete -f kiali-cross-ns-test.yaml
 
 Note: your existing kali-tools → default/helloworld pair is already cross-namespace too (and kali recovered to 2/2 after your inotify raise) — this dedicated pair is just cleaner since it traffic-generates on its own.
-###########################
+
+#kiali-external-test.yaml
+
+kubectl apply -f /home/deeprezo/kind-istio/manifests/kiali-external-test.yaml
+kubectl -n demo-server get gw,vs
+istioctl analyze -n demo-server
+
+It adds, in demo-server: a Gateway (ingressgateway, port 80, hosts: ["*"]) + VirtualService (hosts: ["*"], /hello → helloworld:5000). Wildcard is fine here — gateway-only, not mesh.
+
+Test from outside the cluster (kind doesn't map 80 to your host, so forward the real ingressgateway to a free host port — :18080 is free):
+
+# Terminal A — outside entry point
+kubectl -n istio-system port-forward svc/istio-ingressgateway 18080:80
+
+# Terminal B — act as an external client
+curl -si http://127.0.0.1:18080/hello | head -20
+for i in $(seq 1 20); do curl -s http://127.0.0.1:18080/hello; echo; done
+# expect: Hello version: v1 ... (all 20 — demo-server has only v1)
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:18080/wrong   # expect 404
+
+For a persistent graph edge (like the in-cluster client), run instead in Terminal B:
+while true; do curl -s http://127.0.0.1:18080/hello; echo; sleep 3; done
+
+Wait ~30s for Prometheus scrape, then Kiali (http://localhost:20001/kiali → Graph) with namespaces istio-system + demo-server selected, duration 5m — you should see istio-ingressgateway → helloworld v1 (demo-server), distinct from the internal demo-client → demo-server edge.
+
+Cleanup: kubectl delete -f /home/deeprezo/kind-istio/manifests/kiali-external-test.yaml
